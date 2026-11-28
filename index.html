@@ -310,7 +310,12 @@ function loadVoices(){if(!window.speechSynthesis)return;const all=speechSynthesi
  vSel.innerHTML='<option value="off">Voice off</option><option value="mix">Mixed voices</option>'+VOICES.map(v=>`<option value="${v.name.replace(/"/g,'&quot;')}">${v.name.replace(/</g,'&lt;')} (${v.lang})</option>`).join('');vSel.value=[...vSel.options].some(o=>o.value===cur)?cur:'off'}
 if(window.speechSynthesis){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
 function voiceFor(a){if(!VOICES.length)return null;const v=vSel.value;if(v&&v!=='mix')return VOICES.find(x=>x.name===v)||null;let h=0;for(const ch of(a?a.cs:'GND'))h=(h*31+ch.charCodeAt(0))>>>0;return VOICES[h%VOICES.length]}
-function speak(txt,a){if(!cfg.sound||!window.speechSynthesis)return;try{const u=new SpeechSynthesisUtterance(txt.replace(/\b(\d{2,4})\b/g,m=>m.split('').join(' ')).replace(/\bTWR\b/g,'tower'));const vo=voiceFor(a);if(vo){u.voice=vo;u.lang=vo.lang}u.rate=1.4;let h=0;for(const ch of(a?a.cs:''))h=(h*17+ch.charCodeAt(0))>>>0;u.pitch=vSel.value==='mix'?0.85+(h%30)/100:1;speechSynthesis.speak(u)}catch(e){}}
+const ONES=['zero','one','two','three','four','five','six','seven','eight','nine'],TEENS=['ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'],TENS=['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
+function pair(n){n=+n;return n<10?ONES[n]:n<20?TEENS[n-10]:TENS[Math.floor(n/10)]+(n%10?' '+ONES[n%10]:'')}
+function flightWords(num){const d=String(num),pw=x=>x[0]==='0'&&x.length===2?'zero '+ONES[x[1]]:pair(x);if(d.length<=2)return pair(d);
+ const lead=d.slice(0,-2),last=d.slice(-2),lw=lead.length===2?pw(lead):lead.split('').map(c=>ONES[c]).join(' ');
+ return lw+' '+(last==='00'?'hundred':pw(last))}
+function speak(txt,a){if(!cfg.sound||!window.speechSynthesis)return;try{if(a&&a.num!=null)txt=txt.replace(new RegExp('\\b'+a.num+'\\b','g'),flightWords(a.num));const u=new SpeechSynthesisUtterance(txt.replace(/\b(\d{2,4})\b/g,m=>m.split('').join(' ')).replace(/\bTWR\b/g,'tower'));const vo=voiceFor(a);if(vo){u.voice=vo;u.lang=vo.lang}u.rate=1.4;let h=0;for(const ch of(a?a.cs:''))h=(h*17+ch.charCodeAt(0))>>>0;u.pitch=vSel.value==='mix'?0.85+(h%30)/100:1;speechSynthesis.speak(u)}catch(e){}}
 function pil(a,txt){a.lastTxt=txt;log('pil',`${a.cs}: ${txt}`);speak(txt,a)}
 function ctl(txt){log('ctl',`SMC: ${txt}`)}
 let actx=null;function beep(f,d){if(!cfg.sound)return;try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.value=.06;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+d)}catch(e){}}
