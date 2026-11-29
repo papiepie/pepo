@@ -478,7 +478,9 @@ const cmds={
   ctl(`${tel(a)}, cross runway ${nx.rwy} at ${nt(nx.at)}, taxi to ${rt}.`);pil(a,`Cross runway ${nx.rwy} at ${nt(nx.at)}, ${rt}, ${tel(a)}.`);return R(1)},
  hold(a){if(!['taxi','taxiIn','handed','pushing','pushReady','startup'].includes(a.state))return R(0,`${a.cs} is not moving`);a.hold=true;ctl(`${tel(a)}, hold position.`);pil(a,`Holding position, ${tel(a)}.`);return R(1)},
  cont(a){if(!a.hold&&!a.hs&&!a.gw)return R(0,`${a.cs} has no hold to cancel`);const was=a.state==='pushing'||a.state==='pushReady';a.hold=false;a.hs=null;a.gw=null;ctl(`${tel(a)}, continue ${was?'pushback':'taxi'}.`);pil(a,`Continue ${was?'pushback':'taxi'}, ${tel(a)}.`);return R(1)},
- hs(a,n){if(n&&RWYDES[n]){const rr=RWYDES[n],x=a.xings&&a.xings.find(x=>!x.done&&x.rwy===rr&&x.idx>=0&&a.cum[x.idx+1]>a.s);if(!x)return R(0,`Runway ${rr} is not on ${a.cs}'s route ahead`);if(!x.cleared)return R(0,`${a.cs} is already holding short of runway ${rr}`);const nd=nodes.get(x.node);if(hyp(a.x-nd.x,a.y-nd.y)<=x.hold+a.T.len/2&&a.s>a.cum[x.idx]-a.T.len/2)return R(0,`${a.cs} has already entered runway ${rr}`);
+ hs(a,n){const noClr=['reqTaxi','arrReq'].includes(a.state)||(a.state==='startup'&&!a.clr)||a.req==='taxi'||(['taxi','taxiIn'].includes(a.state)&&!a.pts);
+  if(noClr&&n){if(RWYDES[n])return cmds.taxi(a,null,[],[RWYDES[n]],null);if(TWYS.includes(n))return cmds.taxi(a,null,[],[],n)}
+  if(n&&RWYDES[n]){const rr=RWYDES[n],x=a.xings&&a.xings.find(x=>!x.done&&x.rwy===rr&&x.idx>=0&&a.cum[x.idx+1]>a.s);if(!x)return R(0,`Runway ${rr} is not on ${a.cs}'s route ahead`);if(!x.cleared)return R(0,`${a.cs} is already holding short of runway ${rr}`);const nd=nodes.get(x.node);if(hyp(a.x-nd.x,a.y-nd.y)<=x.hold+a.T.len/2&&a.s>a.cum[x.idx]-a.T.len/2)return R(0,`${a.cs} has already entered runway ${rr}`);
   x.cleared=false;a.inX=null;ctl(`${tel(a)}, hold short runway ${rr}.`);pil(a,`Hold short runway ${rr}, ${tel(a)}.`);return R(1)}
   if(!n||!TWYS.includes(n))return R(0,'Name a taxiway to hold short of, e.g. HS S');if(!a.pts||!['taxi','taxiIn','startup'].includes(a.state))return R(0,`${a.cs} has no taxi route`);const d=hsDist(a,n);if(d==null)return R(0,`Taxiway ${n} is not on ${a.cs}'s route ahead`);if(d<a.s-6)return R(0,`${a.cs} is too close to ${n} to stop short of it`);
   a.hs=n;ctl(`${tel(a)}, hold short of ${nt(n)}.`);pil(a,`Hold short of ${nt(n)}, ${tel(a)}.`);return R(1)},
@@ -581,8 +583,7 @@ function drawPath(a,pts0,col,from){ctx.strokeStyle=col;ctx.lineWidth=2.5/view.s*
 function draw(){ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,CW,CH);if(viewMode==='tower'){drawTower(S.acs.filter(a=>a.state!=='gone'));return}ctx.setTransform(DPR*view.s,0,0,DPR*view.s,DPR*view.tx,DPR*view.ty);drawStatic();
  // routes
  if(builder&&builder.plan&&!builder.plan.err){const p=builder.plan.pts;drawPath(null,p.slice(1),'#ff7ad9',p[0])}
- if(sel&&sel.pts&&['taxi','taxiIn','handed','startup','reqTaxi','arrReq','atHP','pushing','pushReady'].includes(sel.state)&&!(builder&&builder.plan&&!builder.plan.err)){const rest=sel.pts.filter((p,i)=>sel.cum[i]>sel.s);if(rest.length)drawPath(sel,rest,'#7fd4ff',{x:sel.x,y:sel.y});
-  for(const x of sel.xings||[]){if(x.done||x.idx<0||sel.cum[x.idx+1]<=sel.s)continue;const p=sel.pts[x.idx],q=sel.pts[x.idx+1],h=Math.atan2(q.y-p.y,q.x-p.x);ctx.strokeStyle=x.cleared?'#62e09a':'#ff5d5d';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(p.x-Math.sin(h)*15,p.y+Math.cos(h)*15);ctx.lineTo(p.x+Math.sin(h)*15,p.y-Math.cos(h)*15);ctx.stroke()}
+ if(sel&&sel.pts&&['taxi','taxiIn','handed','startup','reqTaxi','arrReq','atHP','pushing','pushReady'].includes(sel.state)&&!(builder&&builder.plan&&!builder.plan.err)){  for(const x of sel.xings||[]){if(x.done||x.idx<0||sel.cum[x.idx+1]<=sel.s)continue;const p=sel.pts[x.idx],q=sel.pts[x.idx+1],h=Math.atan2(q.y-p.y,q.x-p.x);ctx.strokeStyle=x.cleared?'#62e09a':'#ff5d5d';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(p.x-Math.sin(h)*15,p.y+Math.cos(h)*15);ctx.lineTo(p.x+Math.sin(h)*15,p.y-Math.cos(h)*15);ctx.stroke()}
   if(sel.hs){const d=hsDist(sel,sel.hs);if(d!=null){const p=poseAt(sel,Math.max(d,sel.s)+sel.T.len/2);ctx.strokeStyle='#ff5d5d';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(p.x-Math.sin(p.h)*14,p.y+Math.cos(p.h)*14);ctx.lineTo(p.x+Math.sin(p.h)*14,p.y-Math.cos(p.h)*14);ctx.stroke()}}}
  ctx.setTransform(DPR,0,0,DPR,0,0);drawLabels();ctx.setTransform(DPR*view.s,0,0,DPR*view.s,DPR*view.tx,DPR*view.ty);const vis=S.acs.filter(a=>a.state!=='gone');for(const a of vis)drawAc(a);
  // rings & alerts
@@ -651,7 +652,6 @@ function drawTower(vis){basis();const hy=CH/2+BS.F*Math.tan(CAM.pitch);ctx.fillS
  // routes
  const route=(pts,from,col)=>{let prev=[from.x,from.y,.5];for(const q of pts){segW(prev,[q.x,q.y,.5],col,2.5,[8,6]);prev=[q.x,q.y,.5]}};
  if(builder&&builder.plan&&!builder.plan.err){const p=builder.plan.pts;route(p.slice(1),p[0],'#ff7ad9')}
- else if(sel&&sel.pts&&['taxi','taxiIn','handed','startup','reqTaxi','arrReq','pushing','pushReady'].includes(sel.state)){const rest=sel.pts.filter((p,i)=>sel.cum[i]>sel.s);if(rest.length)route(rest,{x:sel.x,y:sel.y},'#7fd4ff')}
  // ground labels
  const lbl=(t,x,y,z,fg,bg,maxd=1600)=>{const p=P3(x,y,z);if(p&&p[2]<maxd&&p[0]>-40&&p[0]<CW+40&&p[1]>-20&&p[1]<CH+20)lblBox(t,p[0],p[1],fg,bg,12)};
  if(cfg.labels){for(const[t,x,y]of TWYLBL)lbl(t,x,y,1,'#ffd34d','#0b0b0b');for(const k in HPS){const h=HPS[k],dx=h.p[0]-h.from[0],dy=h.p[1]-h.from[1],l=hyp(dx,dy),sd=k==='Q'?-1:1;lbl(`${h.rwy} ${k}`,h.p[0]-dy/l*24*sd,h.p[1]+dx/l*24*sd,1,'#fff','#b3261e')}
