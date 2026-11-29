@@ -582,7 +582,7 @@ const fmtT=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
 function drawPath(a,pts0,col,from){ctx.strokeStyle=col;ctx.lineWidth=2.5/view.s*1.2;ctx.setLineDash([7/view.s,5/view.s]);ctx.beginPath();ctx.moveTo(from.x,from.y);for(const p of pts0)ctx.lineTo(p.x,p.y);ctx.stroke();ctx.setLineDash([])}
 function draw(){ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,CW,CH);if(viewMode==='tower'){drawTower(S.acs.filter(a=>a.state!=='gone'));return}ctx.setTransform(DPR*view.s,0,0,DPR*view.s,DPR*view.tx,DPR*view.ty);drawStatic();
  // routes
- if(builder&&builder.plan&&!builder.plan.err){const p=builder.plan.pts;drawPath(null,p.slice(1),'#ff7ad9',p[0])}
+ 
  if(sel&&sel.pts&&['taxi','taxiIn','handed','startup','reqTaxi','arrReq','atHP','pushing','pushReady'].includes(sel.state)&&!(builder&&builder.plan&&!builder.plan.err)){  for(const x of sel.xings||[]){if(x.done||x.idx<0||sel.cum[x.idx+1]<=sel.s)continue;const p=sel.pts[x.idx],q=sel.pts[x.idx+1],h=Math.atan2(q.y-p.y,q.x-p.x);ctx.strokeStyle=x.cleared?'#62e09a':'#ff5d5d';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(p.x-Math.sin(h)*15,p.y+Math.cos(h)*15);ctx.lineTo(p.x+Math.sin(h)*15,p.y-Math.cos(h)*15);ctx.stroke()}
   if(sel.hs){const d=hsDist(sel,sel.hs);if(d!=null){const p=poseAt(sel,Math.max(d,sel.s)+sel.T.len/2);ctx.strokeStyle='#ff5d5d';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(p.x-Math.sin(p.h)*14,p.y+Math.cos(p.h)*14);ctx.lineTo(p.x+Math.sin(p.h)*14,p.y-Math.cos(p.h)*14);ctx.stroke()}}}
  ctx.setTransform(DPR,0,0,DPR,0,0);drawLabels();ctx.setTransform(DPR*view.s,0,0,DPR*view.s,DPR*view.tx,DPR*view.ty);const vis=S.acs.filter(a=>a.state!=='gone');for(const a of vis)drawAc(a);
@@ -651,7 +651,7 @@ function drawTower(vis){basis();const hy=CH/2+BS.F*Math.tan(CAM.pitch);ctx.fillS
  for(const k in HPS)hold(HPS[k].p,HPS[k].from);for(const[p,f]of XHOLDS)hold(p,f);
  // routes
  const route=(pts,from,col)=>{let prev=[from.x,from.y,.5];for(const q of pts){segW(prev,[q.x,q.y,.5],col,2.5,[8,6]);prev=[q.x,q.y,.5]}};
- if(builder&&builder.plan&&!builder.plan.err){const p=builder.plan.pts;route(p.slice(1),p[0],'#ff7ad9')}
+ 
  // ground labels
  const lbl=(t,x,y,z,fg,bg,maxd=1600)=>{const p=P3(x,y,z);if(p&&p[2]<maxd&&p[0]>-40&&p[0]<CW+40&&p[1]>-20&&p[1]<CH+20)lblBox(t,p[0],p[1],fg,bg,12)};
  if(cfg.labels){for(const[t,x,y]of TWYLBL)lbl(t,x,y,1,'#ffd34d','#0b0b0b');for(const k in HPS){const h=HPS[k],dx=h.p[0]-h.from[0],dy=h.p[1]-h.from[1],l=hyp(dx,dy),sd=k==='Q'?-1:1;lbl(`${h.rwy} ${k}`,h.p[0]-dy/l*24*sd,h.p[1]+dx/l*24*sd,1,'#fff','#b3261e')}
@@ -714,7 +714,7 @@ function renderPanel(force){const p=$('#panel');if(!sel||sel.state==='gone'){if(
   h+=`<div class="row"><span>Via</span><div class="via">${b.via.length?b.via.join(' · '):'<span style="color:var(--mute);font-weight:400">shortest route — or add taxiways</span>'}</div></div><div class="row"><span></span><div class="chips">${TWYS.map(x=>`<button class="tw" data-act="via" data-v="${x}">${x}</button>`).join('')}</div></div>`;
   h+=b.plan&&b.plan.err?`<p class="err">${b.plan.err}</p>${b.plan.sugg&&b.plan.sugg.length?`<div class="acts"><button data-act="bsugg">Use via ${b.plan.sugg.join(', ')}</button></div>`:''}`:b.plan?`<p class="okmsg">Route: ${b.plan.names.join(' → ')}</p>`:'';
   let miss=[];if(b.plan&&!b.plan.err&&b.plan.xings.length){const rs=[...new Set(b.plan.xings.map(x=>x.rwy))];miss=rs.filter(r=>!b.hsr.includes(r));h+=`<div class="row"><span>Runway</span><div class="chips">${rs.map(r=>`<button data-act="hsr" data-v="${r}" class="${b.hsr.includes(r)?'on':''}">Hold short ${r}</button>`).join('')}</div></div>`;
-   h+=miss.length?`<p class="err">Route crosses runway ${miss.map(r=>RWFULL[r]).join(' and ')} at ${b.plan.xings.filter(x=>miss.includes(x.rwy)).map(x=>x.at).join(', ')}. Add the hold short; once it's holding, coordinate with Tower and clear it to cross.</p>`:`<p class="okmsg">Will hold short of the runway. Coordinate with Tower, then clear it to cross.</p>`}
+   h+=miss.length?`<p class="err">Route crosses runway ${miss.map(r=>RWFULL[r]).join(' and ')} at ${b.plan.xings.filter(x=>miss.includes(x.rwy)).map(x=>x.at).join(', ')}. Add the hold short; once it's holding, coordinate with Tower and clear it to cross.</p>`:`<p class="okmsg">Clearance limit: it will taxi to runway ${b.hsr.join(' / ')} and hold short there. Coordinate with Tower, then CROSS (add VIA … to give the rest of the route).</p>`}
   h+=`<div class="acts"><button data-act="bundo">Undo</button><button data-act="bclear">Clear</button><button data-act="bauto">Fill shortest</button><button data-act="bcancel">Cancel</button><button class="pri" data-act="bsend"${b.plan&&!b.plan.err&&!miss.length?'':' disabled'}>Send clearance</button></div><p class="sub">Tip: click taxiways on the map to add them.</p>`}
  $('#panel').innerHTML=h}
 function openBuilder(a){builder={cs:a.cs,dest:a.arr?null:(a.dest&&a.dest.kind==='HP'&&HPS[a.dest.id].rwy===S.rwy?a.dest.id:(S.rwy==='16'?'E':'Q')),via:[],hsr:[],lim:null};replan()}
@@ -725,7 +725,8 @@ function act(a,k,v){switch(k){case'push':{const fs=$('#faceSel');run(`${a.cs} PU
  case'dest':builder.dest=v||null;replan();break;case'lim':builder.lim=v;replan();break;case'via':if(builder.via[builder.via.length-1]!==v)builder.via.push(v);replan();break;case'bundo':builder.via.pop();replan();break;case'bclear':builder.via=[];replan();break;
  case'bauto':{builder.via=[];replan();if(builder.plan&&!builder.plan.err){const an=anchorOf(a);let n=[...builder.plan.names];if(n[0]===an.name)n.shift();builder.via=n;replan()}break}
  case'bcancel':builder=null;refreshUI(true);break;case'bsugg':if(builder.plan&&builder.plan.sugg){builder.via=[...builder.plan.sugg];replan()}break;
- case'bsend':{const r=run(builder.dest==='LIMIT'?`${a.cs} TAXI VIA ${builder.via.join(' ')} HS ${builder.lim}`:`${a.cs} TAXI ${a.arr?a.stand:builder.dest} VIA ${builder.via.join(' ')}${builder.hsr.map(r=>' HS '+r).join('')}`);if(r.ok){builder=null;refreshUI(true)}break}}}
+ case'bsend':{const bp=builder.plan,hr=builder.dest!=='LIMIT'&&builder.hsr.length&&bp&&!bp.err?bp.xings.find(x=>builder.hsr.includes(x.rwy)):null;let hv=[];if(hr){const n=[...bp.names];hv=n.slice(0,n.indexOf(hr.at)+1)}
+  const r=run(hr?`${a.cs} TAXI VIA ${hv.join(' ')} HS ${hr.rwy}`:builder.dest==='LIMIT'?`${a.cs} TAXI VIA ${builder.via.join(' ')} HS ${builder.lim}`:`${a.cs} TAXI ${a.arr?a.stand:builder.dest} VIA ${builder.via.join(' ')}${builder.hsr.map(r=>' HS '+r).join('')}`);if(r.ok){builder=null;refreshUI(true)}break}}}
 $('#strips').addEventListener('click',e=>{const s=e.target.closest('.strip');if(!s)return;const a=find(s.dataset.cs);if(!a)return;const b=e.target.closest('button');if(b){if(b.dataset.act==='push'&&sel!==a)run(`${a.cs} PUSH`);else act(a,b.dataset.act)}else select(a===sel?null:a)});
 $('#panel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!sel)return;act(sel,b.dataset.act,b.dataset.v)});
 const hist=[];let hi=0;
@@ -773,7 +774,7 @@ function frame(now){const rdt=Math.min(.1,(now-last)/1000);last=now;if(!cfg.paus
 restart();resize();paintSeg();
 try{if(!localStorage.getItem('smc-help-seen')){localStorage.setItem('smc-help-seen','1');$('#help').classList.add('show');cfg.paused=true;paintSeg()}}catch(e){}
 requestAnimationFrame(frame);
-window.__smc={get S(){return S},park,TYPES,AIRL,step,exec,cfg,STANDS,HPS,nodes,route,planTaxi,restart,spawnArrival,spawnDep,select:a=>select(a)};
+window.__smc={get S(){return S},get builder(){return builder},act,park,TYPES,AIRL,step,exec,cfg,STANDS,HPS,nodes,route,planTaxi,restart,spawnArrival,spawnDep,select:a=>select(a)};
 }
 </script>
 </body>
